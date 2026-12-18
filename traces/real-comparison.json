@@ -1,0 +1,30 @@
+{
+  "broken": {
+    "trace_id": "48b55fa5b3f147d0",
+    "events": 11,
+    "model_calls": 3,
+    "tool_calls": 7,
+    "failed_tool_calls": 5,
+    "tokens_in": 248,
+    "tokens_out": 900,
+    "tokens_total": 1148,
+    "latency_ms_total": 16054.5,
+    "mode": "broken",
+    "cost_usd": 0.0,
+    "sentry_transactions_sent": 1
+  },
+  "fixed": {
+    "trace_id": "8febc93668454a1b",
+    "events": 7,
+    "model_calls": 3,
+    "tool_calls": 3,
+    "failed_tool_calls": 0,
+    "tokens_in": 149,
+    "tokens_out": 807,
+    "tokens_total": 956,
+    "latency_ms_total": 31264.0,
+    "mode": "fixed",
+    "cost_usd": 0.0,
+    "sentry_transactions_sent": 1
+  }
+}

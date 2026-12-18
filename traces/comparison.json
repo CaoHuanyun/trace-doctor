@@ -1,0 +1,33 @@
+{
+  "question": "How do agent traces expose wasted tokens and broken tool calls?",
+  "broken": {
+    "trace_id": "e2d00ae5380648fc",
+    "events": 11,
+    "model_calls": 3,
+    "tool_calls": 7,
+    "failed_tool_calls": 5,
+    "tokens_in": 252,
+    "tokens_out": 51,
+    "tokens_total": 303,
+    "latency_ms_total": 3091.1,
+    "mode": "broken",
+    "est_cost_usd_mock": 0.00114,
+    "answer": "Summary: three sources agree on the trend; the fetched detail confirms the figure; the computed ratio is 0.42. [detail missing: fetch_source never succeeded]",
+    "sentry_sink": "SentrySink disabled (SENTRY_DSN env var not set; sentry_sdk not installed); local JSONL only."
+  },
+  "fixed": {
+    "trace_id": "96eb4ca51adc4a28",
+    "events": 7,
+    "model_calls": 3,
+    "tool_calls": 3,
+    "failed_tool_calls": 0,
+    "tokens_in": 132,
+    "tokens_out": 51,
+    "tokens_total": 183,
+    "latency_ms_total": 1656.8,
+    "mode": "fixed",
+    "est_cost_usd_mock": 0.000518,
+    "answer": "Summary: three sources agree on the trend; the fetched detail confirms the figure; the computed ratio is 0.42.",
+    "sentry_sink": "SentrySink disabled (SENTRY_DSN env var not set; sentry_sdk not installed); local JSONL only."
+  }
+}
