@@ -10,7 +10,7 @@ The three faults:
 |---|---|---|
 | Broken tool call | `fetch_source` retries a malformed `htp://` URL unchanged, 5 times, all failing | URL scheme validated and repaired before the call; retry cap 2 with backoff; succeeds once |
 | Wasted tokens | Retrieved context chunks pasted into the summarise prompt three times | Context deduplicated before prompt assembly |
-| Routing waste | Trivial plan/classify steps routed to the large model tier | Plan/classify on the small tier; only summarise keeps the large one |
+| Model-tier labels | Plan/classify labelled "large" tier in code | Labels corrected to "small"; in the submitted real run both tiers pointed at the same `openrouter/free` route, so no routing saving was demonstrated (see Limitations) |
 
 ## Real run (live model, live Sentry)
 
