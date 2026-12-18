@@ -169,6 +169,7 @@ class Tracer:
         parent_span_id: Optional[str] = None,
         attributes: Optional[dict[str, Any]] = None,
         span_id: Optional[str] = None,
+        t_offset_ms: Optional[float] = None,
     ) -> TraceEvent:
         event = TraceEvent(
             trace_id=self.trace_id,
@@ -182,7 +183,7 @@ class Tracer:
             tokens_out=tokens_out,
             attempt=attempt,
             attributes=attributes or {},
-            t_offset_ms=round(self._clock_ms, 1),
+            t_offset_ms=round(self._clock_ms if t_offset_ms is None else t_offset_ms, 1),
         )
         self._clock_ms += latency_ms
         self.events.append(event)
@@ -238,11 +239,12 @@ def sentry_span(event: TraceEvent) -> dict[str, Any]:
         attrs.update({
             "gen_ai.provider.name": str(event.attributes.get("provider", "mock")),
             "gen_ai.request.model": model,
-            "gen_ai.response.model": model,
             "gen_ai.usage.input_tokens": event.tokens_in,
             "gen_ai.usage.output_tokens": event.tokens_out,
             "gen_ai.usage.total_tokens": event.tokens_in + event.tokens_out,
         })
+        if event.attributes.get("response_model"):
+            attrs["gen_ai.response.model"] = str(event.attributes["response_model"])
     elif event.event_type == "tool_call":
         op, operation = "gen_ai.execute_tool", "execute_tool"
         name = f"execute_tool {event.name}"
@@ -250,6 +252,16 @@ def sentry_span(event: TraceEvent) -> dict[str, Any]:
     else:
         raise ValueError(f"unknown event_type: {event.event_type!r}")
     attrs["gen_ai.operation.name"] = operation
+    # Forward the evidence attributes the post relies on (step/tier/dedup/
+    # tool argument) under a namespaced prefix; without this they existed
+    # only in local JSONL and Sentry showed "No input for this span".
+    for key in ("step", "model_tier", "context_chunks", "deduplicated",
+                "duplicate_chunks_avoided", "url", "validated",
+                "broken_tool_call", "error"):
+        if key in event.attributes:
+            attrs[f"trace_doctor.{key}"] = event.attributes[key]
+    if event.event_type == "tool_call":
+        attrs["trace_doctor.attempt"] = event.attempt
     if event.status == "error":
         attrs["error.type"] = str(event.attributes.get("error_type", "ToolError"))
     return {

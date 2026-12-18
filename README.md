@@ -42,7 +42,7 @@ mock/simulated and labelled as such):
 
 ```bash
 python3 run_demo.py
-python3 -m unittest discover -s tests -v   # 13 tests
+python3 -m unittest discover -s tests -v   # 15 tests
 ```
 
 Real run against Sentry + a live model (free tiers are enough):
@@ -67,12 +67,34 @@ call:
 | Span | `sentry.op` | Key attributes |
 |---|---|---|
 | Agent run | `gen_ai.invoke_agent` | `gen_ai.agent.name`, `gen_ai.operation.name` |
-| Model call | `gen_ai.chat` | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.total_tokens` |
+| Model call | `gen_ai.chat` | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.total_tokens` |
 | Tool call | `gen_ai.execute_tool` | `gen_ai.tool.name`, `error.type` on failure |
 
 Without `SENTRY_DSN` (or without `sentry_sdk` installed) the Sentry sink
 stays disabled and events are written to local JSONL only — nothing phones
 home by default.
+
+## Limitations of the submitted run (audit, 2026-12-18)
+
+- **Routing was a label, not a price difference, in the real run.** Both
+  tiers default to the same `openrouter/free` route, so
+  `gen_ai.request.model` is identical on every span; only the
+  `trace_doctor.model_tier` attribute differs. Routing savings are
+  therefore not measured by this pair — set `TRACE_DOCTOR_MODEL_SMALL` /
+  `TRACE_DOCTOR_MODEL_LARGE` to genuinely different models to measure it.
+- **Tools are local stand-ins.** `search_sources` / `fetch_source` /
+  `compute_ratio` do no network I/O (`example.invalid` is never fetched)
+  and report simulated fixed latencies (40/120/260/15 ms). Model calls
+  and Sentry spans are real; tool behaviour is scripted to reproduce the
+  fault deterministically.
+- **One pair of runs, output capped.** `max_tokens=300` capped five of
+  six model outputs, so the output-token difference is mostly model
+  verbosity; of the 99 input tokens saved, 89 are the summarise dedup
+  (194 → 105) and 10 are plan-prompt tokenisation variance on the free
+  router (27 → 17, same prompt). Treat −16.7% as a single-sample
+  observation, not a benchmark.
+- `run_real.py` also needs the `curl` binary on PATH (stdlib-only HTTP
+  via subprocess).
 
 ## Layout
 
@@ -83,7 +105,7 @@ home by default.
 - `trace_doctor/real_model.py` — live model client with the $5 USD cost cap
 - `run_demo.py` — offline broken-vs-fixed comparison
 - `run_real.py` — live broken-vs-fixed run into Sentry
-- `tests/test_trace_doctor.py` — 13 stdlib unittests
+- `tests/test_trace_doctor.py` — 15 stdlib unittests
 - `traces/` — JSONL events and comparison summaries (mock and real)
 
 ## License

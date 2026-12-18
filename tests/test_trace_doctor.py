@@ -128,6 +128,39 @@ class TestTraceDoctor(unittest.TestCase):
                     "latency_ms_total"):
             self.assertEqual(a.summary[key], b.summary[key])
 
+    def test_dedup_and_root_offset_reach_jsonl_sink(self):
+        # Regression (2026-12-18 audit): dedup attrs and root t_offset
+        # were mutated after record(), so sinks never saw them.
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "trace.jsonl"
+            sink = JsonlSink(path)
+            ResearchAgent("fixed", Tracer(sinks=[sink])).run(QUESTION)
+            sink.close()
+            rows = [json.loads(l) for l in path.read_text().splitlines()]
+        summarise = next(r for r in rows if r["name"] == "llm.summarise")
+        self.assertTrue(summarise["attributes"]["deduplicated"])
+        self.assertEqual(summarise["attributes"]["duplicate_chunks_avoided"], 6)
+        root = next(r for r in rows if r["event_type"] == "agent_step")
+        self.assertEqual(root["t_offset_ms"], 0.0)
+
+    def test_sentry_span_forwards_evidence_attributes(self):
+        tracer, _ = run("broken")
+        failed = [sentry_span(e) for e in tracer.events if e.status == "error"]
+        self.assertTrue(all(
+            sp["attributes"]["trace_doctor.url"].startswith("htp://")
+            for sp in failed))
+        self.assertEqual(
+            [sp["attributes"]["trace_doctor.attempt"] for sp in failed],
+            [1, 2, 3, 4, 5])
+        chat = [sentry_span(e) for e in tracer.events
+                if e.event_type == "model_call"]
+        self.assertTrue(all("trace_doctor.model_tier" in sp["attributes"]
+                            for sp in chat))
+        # response.model must not be fabricated from the request model.
+        self.assertTrue(all("gen_ai.response.model" not in sp["attributes"]
+                            for sp in chat))
+
     def test_sentry_sink_is_inert_without_env(self):
         sink = SentrySink()
         # No DSN is configured in this repo; forwarding must stay stubbed.

@@ -57,7 +57,8 @@ class ResearchAgent:
         self._root_span_id = uuid.uuid4().hex[:12]
 
     # -- helpers ---------------------------------------------------------
-    def _model_call(self, step: str, prompt: str, model: MockModel) -> str:
+    def _model_call(self, step: str, prompt: str, model: MockModel,
+                    extra_attributes: dict | None = None) -> str:
         result = self.llm.complete(model, step, prompt)
         self._cost_usd += result.est_cost_usd
         self.tracer.record(
@@ -75,6 +76,7 @@ class ResearchAgent:
                 "est_cost_usd": round(result.est_cost_usd, 6),
                 "provider": self.provider,
                 "mock": self.provider == "mock",
+                **(extra_attributes or {}),
             },
         )
         return result.text
@@ -141,9 +143,11 @@ class ResearchAgent:
             + "\n".join(context_chunks)
             + f"\nDetail: {detail}\nComputed: {ratio}"
         )
-        answer = self._model_call("summarise", prompt, self.large)
-        # Tag the summarise span with the context story for the trace reader.
-        self.tracer.events[-1].attributes.update(dedup_note)
+        # Dedup evidence must be on the span at record time: sinks write
+        # on emit, so updating attributes afterwards never reached
+        # JSONL or Sentry (audit 2026-12-18).
+        answer = self._model_call("summarise", prompt, self.large,
+                                  extra_attributes=dedup_note)
         if detail.startswith("(fetch failed"):
             # The broken run never got the detail; its answer must say so
             # instead of reading identically to the fixed run's.
@@ -156,8 +160,9 @@ class ResearchAgent:
             tokens_out=sum(e.tokens_out for e in self.tracer.events),
             attributes={"mode": self.mode, "mock": self.provider == "mock"},
             span_id=self._root_span_id,  # children already point here
+            t_offset_ms=0.0,  # root covers whole run; set at record time
+            # (post-record mutation never reached the sinks)
         )
-        root.t_offset_ms = 0.0  # root span covers the whole run
 
         summary = self.tracer.summary()
         summary["mode"] = self.mode
