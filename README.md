@@ -42,7 +42,9 @@ mock/simulated and labelled as such):
 
 ```bash
 python3 run_demo.py
-python3 -m unittest discover -s tests -v   # 15 tests
+python3 -m trace_doctor --demo broken   # or --demo fixed; add --live
+                                        # with OPENROUTER_API_KEY for real calls
+python3 -m unittest discover -s tests -v   # 17 tests
 ```
 
 Real run against Sentry + a live model (free tiers are enough):
@@ -67,7 +69,7 @@ call:
 | Span | `sentry.op` | Key attributes |
 |---|---|---|
 | Agent run | `gen_ai.invoke_agent` | `gen_ai.agent.name`, `gen_ai.operation.name` |
-| Model call | `gen_ai.chat` | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.total_tokens` |
+| Model call | `gen_ai.chat` | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.total_tokens`, `gen_ai.usage.cost`; `gen_ai.response.model` only when the provider reports one (not in the submitted run) |
 | Tool call | `gen_ai.execute_tool` | `gen_ai.tool.name`, `error.type` on failure |
 
 Without `SENTRY_DSN` (or without `sentry_sdk` installed) the Sentry sink
@@ -78,8 +80,10 @@ home by default.
 
 - **Routing was a label, not a price difference, in the real run.** Both
   tiers default to the same `openrouter/free` route, so
-  `gen_ai.request.model` is identical on every span; only the
-  `trace_doctor.model_tier` attribute differs. Routing savings are
+  `gen_ai.request.model` is identical on every span. (The
+  `trace_doctor.model_tier` evidence attribute was added after that
+  run was sent, so the submitted spans do not carry it either.)
+  Routing savings are
   therefore not measured by this pair — set `TRACE_DOCTOR_MODEL_SMALL` /
   `TRACE_DOCTOR_MODEL_LARGE` to genuinely different models to measure it.
 - **Tools are local stand-ins.** `search_sources` / `fetch_source` /
@@ -105,7 +109,7 @@ home by default.
 - `trace_doctor/real_model.py` — live model client with the $5 USD cost cap
 - `run_demo.py` — offline broken-vs-fixed comparison
 - `run_real.py` — live broken-vs-fixed run into Sentry
-- `tests/test_trace_doctor.py` — 15 stdlib unittests
+- `tests/test_trace_doctor.py` — 17 stdlib unittests
 - `traces/` — JSONL events and comparison summaries (mock and real)
 
 ## License

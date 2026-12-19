@@ -221,9 +221,11 @@ def sentry_span(event: TraceEvent) -> dict[str, Any]:
     """Map one TraceEvent to the Sentry Agent Tracing span shape.
 
     Pure function, no SDK, no network: this is the exact op/name/attribute
-    set the real integration will hand to sentry_sdk once approved.
-    Attribute names per official Sentry manual-instrumentation docs
-    (checked 2026-12-18). Provider is "mock" until a real model is wired.
+    set handed to sentry_sdk by SentrySink. Attribute names per official
+    Sentry manual-instrumentation docs (checked 2026-12-18).
+    gen_ai.response.model is set only when the provider reports one;
+    the submitted 2026-12-18 run predates that capture, so its spans
+    carry request.model only (see README Limitations).
     """
     attrs: dict[str, Any] = {"gen_ai.agent.name": AGENT_NAME}
     if event.event_type == "agent_step":
@@ -245,6 +247,8 @@ def sentry_span(event: TraceEvent) -> dict[str, Any]:
         })
         if event.attributes.get("response_model"):
             attrs["gen_ai.response.model"] = str(event.attributes["response_model"])
+        if "est_cost_usd" in event.attributes:
+            attrs["gen_ai.usage.cost"] = float(event.attributes["est_cost_usd"])
     elif event.event_type == "tool_call":
         op, operation = "gen_ai.execute_tool", "execute_tool"
         name = f"execute_tool {event.name}"

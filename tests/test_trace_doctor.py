@@ -161,6 +161,24 @@ class TestTraceDoctor(unittest.TestCase):
         self.assertTrue(all("gen_ai.response.model" not in sp["attributes"]
                             for sp in chat))
 
+    def test_span_cost_and_response_model_only_when_reported(self):
+        tracer, _ = run("fixed")
+        chat = [sentry_span(e) for e in tracer.events
+                if e.event_type == "model_call"]
+        # Cost is forwarded from the recorded estimate (mock prices here).
+        self.assertTrue(all("gen_ai.usage.cost" in sp["attributes"]
+                            for sp in chat))
+        # Mock provider reports no response model: attribute stays absent.
+        self.assertTrue(all("gen_ai.response.model" not in sp["attributes"]
+                            for sp in chat))
+
+    def test_cli_live_without_key_refuses(self):
+        import os
+        from unittest.mock import patch
+        from trace_doctor.__main__ import main
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(main(["--demo", "broken", "--live"]), 2)
+
     def test_sentry_sink_is_inert_without_env(self):
         sink = SentrySink()
         # No DSN is configured in this repo; forwarding must stay stubbed.

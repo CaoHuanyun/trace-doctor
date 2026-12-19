@@ -38,6 +38,7 @@ class ModelResult:
     tokens_out: int
     latency_ms: float
     est_cost_usd: float
+    response_model: str = ""  # provider-reported model, if it returns one
 
 
 class MockLLM:

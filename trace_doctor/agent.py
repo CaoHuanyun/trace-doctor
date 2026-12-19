@@ -76,6 +76,8 @@ class ResearchAgent:
                 "est_cost_usd": round(result.est_cost_usd, 6),
                 "provider": self.provider,
                 "mock": self.provider == "mock",
+                **({"response_model": result.response_model}
+                   if result.response_model else {}),
                 **(extra_attributes or {}),
             },
         )

@@ -89,4 +89,5 @@ class RealLLM:
             tokens_out=int(usage.get("completion_tokens") or 0),
             latency_ms=round(latency, 1),
             est_cost_usd=cost,
+            response_model=str(payload.get("model") or ""),
         )
